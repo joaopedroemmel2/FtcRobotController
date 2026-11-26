@@ -15,9 +15,9 @@ public class Flywheel {
 
     private static final double TICKS_PER_REV = 28.0;
 
-    private double kS = 0.27,   // kS overcome friction
-                   kV=0.000121, // kV Overshoot/undershoot target rpm = close as possible
-                   kP=0.000003; // kP reduce time it takes to get to goal rpm:
+    private double kS = 0.25,   // kS overcome friction
+                   kV=0.000190, // kV Overshoot/undershoot target rpm = close as possible
+                   kP=0.000950; // kP reduce time it takes to get to goal rpm:
                                 // Undershooting = kP is too low
                                 // Overshooting = kP is too high
 
@@ -28,17 +28,25 @@ public class Flywheel {
         m1.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         m2.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
 
-        m1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        m2.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        m1.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        m2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
 
-        m1.setDirection(DcMotorSimple.Direction.REVERSE);
-        m2.setDirection(DcMotorSimple.Direction.FORWARD);
+        m1.setDirection(DcMotorSimple.Direction.FORWARD);
+        m2.setDirection(DcMotorSimple.Direction.REVERSE);
     }
 
     public void setMotorPower(double power) {
         m1.setPower(power);
         m2.setPower(power);
+    }
+
+    public void setLeftMotorPower(double power) {
+        m2.setPower(power); //metodo criado para testar a direção do motor
+    }
+
+    public void setRightMotorPower(double power) {
+        m1.setPower(power); //metodo criado para testar a direção do motor
     }
 
     public void stopMotors() {
@@ -56,11 +64,10 @@ public class Flywheel {
         setMotorPower(power);
     }
 
-    public double getTicksPerSecond() {
-        return m1.getVelocity();
-    }
+    public double getTicksPerSecond() {return m1.getVelocity();}
 
     public double getRPM() {
         return (getTicksPerSecond() / TICKS_PER_REV) * 60.0;
     }
+
 }

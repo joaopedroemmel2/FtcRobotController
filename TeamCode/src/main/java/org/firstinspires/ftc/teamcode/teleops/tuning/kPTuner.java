@@ -12,10 +12,10 @@ public class kPTuner extends OpMode {
     Flywheel flywheel = new Flywheel();
     double[] increments = {0.0000001,0.000001, 0.00001, 0.0001, 0.001, 0.01};
     int incrementIdx = 4;
-    public double kV = 0.000121; // valor mais próximo que permite o motor à chegar em 3600 rpm
-    public double kS = 0.27; // potência mínima para mexer o motor
-    public double kP = 0.000003; // Precisa ser calibrado melhor
-    public double goalRPM = 3600; // 3600 rotações por minuto permite lançamentos à longas distâncias mais facilmente
+    public double kV = 0.000190; // valor mais próximo que permite o motor à chegar em 2300 rpm (melhor pra 1500 é 0.00018)
+    public double kS = 0.25; // potência mínima para mexer o motor
+    public double kP = 0.000950; //0.000950 é um valor ótimo para 2300 rpm
+    public double goalRPM = 2300; // 2300 rotações por minuto permite lançamentos à longas distâncias mais facilmente
 
     @Override
     public void init() {
@@ -35,10 +35,10 @@ public class kPTuner extends OpMode {
         }
 
         if (gamepad1.a) {
-            goalRPM = 1500;
+            goalRPM = 2300;
         }
         else if (gamepad1.b) {
-            goalRPM = 3600;
+            goalRPM = 1500;
         }
 
 
@@ -53,9 +53,9 @@ public class kPTuner extends OpMode {
         double error = goalRPM - currentRPM;
         double feedBack = error * kP;
 
-        double power = feedForward - feedBack;
+        double power = feedForward + feedBack;
 
-        power = Math.max(-1.0, Math.min(1.0, power));
+
 
         flywheel.setMotorPower(power);
 
@@ -68,6 +68,7 @@ public class kPTuner extends OpMode {
         telemetry.addData("RPM atual", "%.2f RPM", currentRPM);
         telemetry.addData("Ticks per Sec", "%.2f", ticksPerSecond);
         telemetry.addData("Goal RPM", "%.2f", goalRPM);
+        telemetry.addData("Error", "%.2f", error);
 
         // Teste dos motores
         telemetry.addData("Power M1", "%.3f", flywheel.m1.getPower());

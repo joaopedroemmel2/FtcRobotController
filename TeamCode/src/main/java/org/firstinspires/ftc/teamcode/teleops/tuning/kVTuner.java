@@ -12,9 +12,9 @@ public class kVTuner extends OpMode {
     Flywheel flywheel = new Flywheel();
     double[] increments = {0.000001, 0.00001, 0.0001, 0.001, 0.01};
     int incrementIdx = 4;
-    public double kV = 0.000121;
-    public double kS = 0.27; //REGULAR kS primeiro
-    public double goalRPM = 3600;
+    public double kV = 0.000180; //kV para 1500rpm = 0.000180  para 2300 = 0.000190
+    public double kS = 0.25; //REGULAR kS primeiro
+    public double goalRPM = 2300;
 
     @Override
     public void init() {
@@ -34,9 +34,9 @@ public class kVTuner extends OpMode {
         }
 
         if (gamepad1.a) {
-            goalRPM = 1500;
+            goalRPM = 2300;
         } else if (gamepad1.b) {
-            goalRPM = 3680;
+            goalRPM = 1500;
         }
 
         double currentStep = increments[incrementIdx];
