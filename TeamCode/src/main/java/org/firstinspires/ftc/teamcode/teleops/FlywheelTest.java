@@ -17,10 +17,6 @@ public class FlywheelTest extends OpMode {
     }
 
     public void loop() {
-
-
-        flywheel.setMotorRPM(2300);
-
         if (gamepad1.right_trigger > 0) {
             flywheel.setRightMotorPower(0.8);
         } else {
