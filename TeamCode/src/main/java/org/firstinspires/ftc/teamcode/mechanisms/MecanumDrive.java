@@ -1,203 +1,687 @@
 package org.firstinspires.ftc.teamcode.mechanisms;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Locale;
 
 public class MecanumDrive {
-    // R e L sao right e left B e F sao back e front
-    public DcMotorEx RFMotor;
-    public DcMotorEx LFMotor;
-    public DcMotorEx RBMotor;
-    public DcMotorEx LBMotor;
 
-    // adiciona o computador de odometria Pinpoint
+    // =====================================================
+    // CONFIGURACAO GERAL
+    // =====================================================
+
+    // Limite absoluto de potencia dos motores.
+    public static final double MAX_MOTOR_POWER = 0.60;
+
+    private static final double ZERO_EPSILON = 0.000001;
+
+    private static final String LF_NAME = "LBMotor";
+    private static final String RF_NAME = "RFMotor";
+    private static final String LB_NAME = "LFMotor";
+    private static final String RB_NAME = "RBMotor";
+
+    private static final String PINPOINT_NAME = "pinpoint";
+
+    // =====================================================
+    // CONFIGURACAO FISICA DO PINPOINT
+    // =====================================================
+
+    /*
+     * Valores iniciais do projeto.
+     *
+     * ATENCAO:
+     * Confirme as medidas no seu chassi.
+     *
+     * X: posicao lateral do pod longitudinal.
+     * Y: posicao longitudinal do pod lateral.
+     */
+
+    private static final double X_OFFSET_MM = -84.0;
+    private static final double Y_OFFSET_MM = -168.0;
+
+    // =====================================================
+    // MOTORES
+    // =====================================================
+
+    public DcMotorEx LFMotor;
+    public DcMotorEx RFMotor;
+
+    public DcMotorEx LBMotor;
+    public DcMotorEx RBMotor;
+
+    // =====================================================
+    // PINPOINT
+    // =====================================================
+
     public GoBildaPinpointDriver odo;
 
-    public void init(HardwareMap hwmap){
-        RFMotor = (DcMotorEx) hwmap.get(DcMotor.class, "RFMotor");
-        LFMotor = (DcMotorEx) hwmap.get(DcMotor.class, "LFMotor");
-        RBMotor = (DcMotorEx) hwmap.get(DcMotor.class, "RBMotor");
-        LBMotor = (DcMotorEx) hwmap.get(DcMotor.class, "LBMotor");
+    private GoBildaPinpointDriver.DeviceStatus pinpointStatus;
 
-        RFMotor.setDirection(DcMotorSimple.Direction.REVERSE);
-        RBMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+    private double fieldHeadingOffset = 0.0;
 
-        RFMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        LFMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        RBMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        LBMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+    private boolean initialized = false;
 
-        RFMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        LFMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        RBMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        LBMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+    // =====================================================
+    // INICIALIZACAO
+    // =====================================================
 
-        // inicializa e configura o Pinpoint
-        odo = hwmap.get(GoBildaPinpointDriver.class, "odo");
+    public void init(HardwareMap hardwareMap) {
 
-        // Configuracoes fisicas (medir e ajustar esses offsets depois)
-        odo.setOffsets(-84.0, -168.0, DistanceUnit.MM);
-        odo.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        odo.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD, GoBildaPinpointDriver.EncoderDirection.FORWARD);
+        // Recupera os quatro motores.
 
-        // reseta o ponto inicial da arena
-        odo.resetPosAndIMU();
-        Pose2D startingPosition = new Pose2D(DistanceUnit.MM, 0, 0, AngleUnit.RADIANS, 0);
-        odo.setPosition(startingPosition);
+        LFMotor = hardwareMap.get(DcMotorEx.class, LF_NAME);
+        RFMotor = hardwareMap.get(DcMotorEx.class, RF_NAME);
+
+        LBMotor = hardwareMap.get(DcMotorEx.class, LB_NAME);
+        RBMotor = hardwareMap.get(DcMotorEx.class, RB_NAME);
+
+        // Configuracao dos sentidos dos motores.
+        // Verifique fisicamente se os sentidos estao corretos.
+
+        configureMotor(
+                LFMotor,
+                DcMotorSimple.Direction.FORWARD
+        );
+
+        configureMotor(
+                RFMotor,
+                DcMotorSimple.Direction.FORWARD
+        );
+
+        configureMotor(
+                LBMotor,
+                DcMotorSimple.Direction.FORWARD
+        );
+
+        configureMotor(
+                RBMotor,
+                DcMotorSimple.Direction.REVERSE
+        );
+
+        // Recupera o Pinpoint.
+
+        odo = hardwareMap.get(
+                GoBildaPinpointDriver.class,
+                PINPOINT_NAME
+        );
+
+        // Configura os offsets.
+
+        odo.setOffsets(
+                X_OFFSET_MM,
+                Y_OFFSET_MM,
+                DistanceUnit.MM
+        );
+
+        // Configura o modelo dos pods.
+
+        odo.setEncoderResolution(
+                GoBildaPinpointDriver.GoBildaOdometryPods
+                        .goBILDA_4_BAR_POD
+        );
+
+        // Configura os sentidos iniciais dos encoders.
+        // Confirme os sentidos com testes fisicos.
+
+        odo.setEncoderDirections(
+                GoBildaPinpointDriver.EncoderDirection.FORWARD,
+                GoBildaPinpointDriver.EncoderDirection.FORWARD
+        );
+
+        /*
+         * Nao executamos resetPosAndIMU automaticamente.
+         * Isso evita apagar a localizacao do Autonomous.
+         */
+
+        fieldHeadingOffset = 0.0;
+
+        initialized = true;
+
+        stopMotors();
     }
 
-    // NOVA FUNCAO: move o robO usando as coordenadas globais do campo (Field Centric)
-    public void moveFieldCentric(double gPad_lsx, double gPad_lsy, double gPad_rsx, boolean resetIMU) {
-        // atualiza as leituras do sensor
+    // =====================================================
+    // CONFIGURACAO DOS MOTORES
+    // =====================================================
+
+    private void configureMotor(
+            DcMotorEx motor,
+            DcMotorSimple.Direction direction
+    ) {
+
+        motor.setDirection(direction);
+
+        // Freio ativo quando a potencia chega a zero.
+
+        motor.setZeroPowerBehavior(
+                DcMotor.ZeroPowerBehavior.BRAKE
+        );
+
+        motor.setMode(
+                DcMotor.RunMode.RUN_USING_ENCODER
+        );
+
+        motor.setPower(0.0);
+    }
+
+    // =====================================================
+    // ODOMETRIA
+    // =====================================================
+
+    /*
+     * Chamar uma vez por ciclo do OpMode.
+     */
+
+    public void updateOdometry() {
+
+        ensureInitialized();
+
         odo.update();
 
-        // botao para resetar o norte
-        if (resetIMU) {
-            odo.resetPosAndIMU();
-        }
+        // Guarda o status para evitar consultas repetidas.
 
-        // Coleta os valores do gamepad
-        double x = gPad_lsx;
-        double y = -gPad_lsy;
-        double turn = gPad_rsx;
-
-        // pega o angulo atual que o robo ta apontando direto do Pinpoint
-        Pose2D pos = odo.getPosition();
-        double heading = pos.getHeading(AngleUnit.RADIANS);
-
-        // oordenadas polares
-        double theta = Math.atan2(y, x);
-        double power = Math.hypot(x, y);
-
-        //  FIELD CENTRIC: rotaciona o angulo do analogico baseado na rotacao do robo
-        // subtraimos o 'heading' para compensar a orientacao atual do chassi no campo
-        double targetTheta = theta - heading - (Math.PI / 4);
-
-        double sin = Math.sin(targetTheta);
-        double cos = Math.cos(targetTheta);
-
-        // correcao de circulo para quadrado
-        double max = Math.max(Math.abs(sin), Math.abs(cos));
-
-        // distribuicao de potencia com base no vetor rotacionado
-        double leftFront  = power * (cos / max) + turn;
-        double rightFront = power * (sin / max) - turn;
-        double leftRear   = power * (sin / max) + turn;
-        double rightRear  = power * (cos / max) - turn;
-
-        // protecao para nao passar de 1.0
-        if ((power + Math.abs(turn)) > 1) {
-            leftFront  /= (power + Math.abs(turn));
-            rightFront /= (power + Math.abs(turn));
-            leftRear   /= (power + Math.abs(turn));
-            rightRear  /= (power + Math.abs(turn));
-        }
-
-        LFMotor.setPower(leftFront);
-        RFMotor.setPower(rightFront);
-        LBMotor.setPower(leftRear);
-        RBMotor.setPower(rightRear);
+        pinpointStatus = odo.getDeviceStatus();
     }
 
-    // mantem o metodo original para testar em modo robot centric
-    public void moveDriveTrain(double gPad_lsx, double gPad_lsy, double gPad_rsx) {
-        double x = gPad_lsx;
-        double y = -gPad_lsy;
-        double turn = gPad_rsx;
+    public boolean isPinpointReady() {
 
-        double theta = Math.atan2(y, x);
-        double power = Math.hypot(x, y);
+        return pinpointStatus ==
+                GoBildaPinpointDriver.DeviceStatus.READY;
+    }
 
-        double sin = Math.sin(theta - Math.PI / 4);
-        double cos = Math.cos(theta - Math.PI / 4);
+    public String getOdometryStatus() {
 
-        double max = Math.max(Math.abs(sin), Math.abs(cos));
-
-        double leftFront  = power * (cos / max) + turn;
-        double rightFront = power * (sin / max) - turn;
-        double leftRear   = power * (sin / max) + turn;
-        double rightRear  = power * (cos / max) - turn;
-
-        if ((power + Math.abs(turn)) > 1) {
-            leftFront  /= (power + Math.abs(turn));
-            rightFront /= (power + Math.abs(turn));
-            leftRear   /= (power + Math.abs(turn));
-            rightRear  /= (power + Math.abs(turn));
+        if (pinpointStatus == null) {
+            return "AGUARDANDO LEITURA";
         }
 
-        LFMotor.setPower(leftFront);
-        RFMotor.setPower(rightFront);
-        LBMotor.setPower(leftRear);
-        RBMotor.setPower(rightRear);
+        return pinpointStatus.toString();
     }
+
+    // =====================================================
+    // ROBOT CENTRIC
+    // =====================================================
+
+    /*
+     * strafe:
+     * Positivo = direita.
+     * Negativo = esquerda.
+     *
+     * forward:
+     * Positivo = frente.
+     * Negativo = tras.
+     *
+     * turn:
+     * Positivo = anti-horario.
+     * Negativo = horario.
+     */
+
+    public void moveRobotCentric(
+            double strafe,
+            double forward,
+            double turn
+    ) {
+
+        ensureInitialized();
+
+        strafe = clip(strafe, -1.0, 1.0);
+        forward = clip(forward, -1.0, 1.0);
+        turn = clip(turn, -1.0, 1.0);
+
+        calculateMotorPowers(
+                strafe,
+                forward,
+                turn
+        );
+    }
+
+    // =====================================================
+    // FIELD CENTRIC
+    // =====================================================
+
+    public void moveFieldCentric(
+            double strafe,
+            double forward,
+            double turn
+    ) {
+
+        ensureInitialized();
+
+        /*
+         * Seguranca:
+         * Se o Pinpoint nao estiver pronto,
+         * utiliza Robot Centric.
+         */
+
+        if (!isPinpointReady()) {
+
+            moveRobotCentric(
+                    strafe,
+                    forward,
+                    turn
+            );
+
+            return;
+        }
+
+        strafe = clip(strafe, -1.0, 1.0);
+        forward = clip(forward, -1.0, 1.0);
+        turn = clip(turn, -1.0, 1.0);
+
+        // Leitura do heading.
+
+        Pose2D pose = odo.getPosition();
+
+        double heading = pose.getHeading(
+                AngleUnit.RADIANS
+        );
+
+        // Corrige a referencia angular.
+
+        heading = normalizeRadians(
+                heading - fieldHeadingOffset
+        );
+
+        double cos = Math.cos(heading);
+        double sin = Math.sin(heading);
+
+        /*
+         * Transformacao das coordenadas do campo
+         * para as coordenadas locais do robo.
+         */
+
+        double robotStrafe =
+                strafe * cos + forward * sin;
+
+        double robotForward =
+                -strafe * sin + forward * cos;
+
+        calculateMotorPowers(
+                robotStrafe,
+                robotForward,
+                turn
+        );
+    }
+
+    // =====================================================
+    // CALCULO MECANUM
+    // =====================================================
+
+    private void calculateMotorPowers(
+            double strafe,
+            double forward,
+            double turn
+    ) {
+
+        /*
+         * Se todos os comandos estiverem zerados,
+         * os quatro motores recebem zero imediatamente.
+         */
+
+        if (Math.abs(strafe) <= ZERO_EPSILON &&
+                Math.abs(forward) <= ZERO_EPSILON &&
+                Math.abs(turn) <= ZERO_EPSILON) {
+
+            stopMotors();
+            return;
+        }
+
+        // Mistura mecanum.
+
+        double lf = forward + strafe + turn;
+
+        double rf = forward - strafe - turn;
+
+        double lb = forward - strafe + turn;
+
+        double rb = forward + strafe - turn;
+
+        // Envia para o limitador central.
+
+        applyMotorPowers(lf, rf, lb, rb);
+    }
+
+    // =====================================================
+    // LIMITADOR ABSOLUTO DE POTENCIA
+    // =====================================================
+
+    /*
+     * Este metodo e a unica via para aplicar potencia
+     * aos motores durante a movimentacao.
+     *
+     * Nenhum motor ultrapassara +/- 0.60.
+     */
+
+    private void applyMotorPowers(
+            double lf,
+            double rf,
+            double lb,
+            double rb
+    ) {
+
+        double maxPower = Math.max(
+                Math.max(Math.abs(lf), Math.abs(rf)),
+                Math.max(Math.abs(lb), Math.abs(rb))
+        );
+
+        // Se todos os valores forem zero.
+
+        if (maxPower <= ZERO_EPSILON) {
+
+            stopMotors();
+            return;
+        }
+
+        /*
+         * Mantem a proporcao entre as quatro rodas,
+         * reduzindo todas igualmente quando necessario.
+         */
+
+        double scale = 1.0;
+
+        if (maxPower > MAX_MOTOR_POWER) {
+
+            scale = MAX_MOTOR_POWER / maxPower;
+        }
+
+        lf = clip(
+                lf * scale,
+                -MAX_MOTOR_POWER,
+                MAX_MOTOR_POWER
+        );
+
+        rf = clip(
+                rf * scale,
+                -MAX_MOTOR_POWER,
+                MAX_MOTOR_POWER
+        );
+
+        lb = clip(
+                lb * scale,
+                -MAX_MOTOR_POWER,
+                MAX_MOTOR_POWER
+        );
+
+        rb = clip(
+                rb * scale,
+                -MAX_MOTOR_POWER,
+                MAX_MOTOR_POWER
+        );
+
+        // Aplicacao final.
+
+        LFMotor.setPower(lf);
+        RFMotor.setPower(rf);
+
+        LBMotor.setPower(lb);
+        RBMotor.setPower(rb);
+    }
+
+    // =====================================================
+    // REFERENCIA FIELD CENTRIC
+    // =====================================================
+
+    /*
+     * Define o heading atual como zero do controle.
+     *
+     * Nao reinicia o IMU.
+     * Nao apaga X/Y.
+     */
+
+    public void zeroFieldHeading() {
+
+        ensureInitialized();
+
+        if (!isPinpointReady()) {
+            return;
+        }
+
+        Pose2D pose = odo.getPosition();
+
+        fieldHeadingOffset = pose.getHeading(
+                AngleUnit.RADIANS
+        );
+    }
+
+    // =====================================================
+    // RESET COMPLETO DO PINPOINT
+    // =====================================================
+
+    /*
+     * Usar somente com o robo completamente parado.
+     *
+     * Reinicia posicao e recalibra o IMU.
+     */
+
+    public void resetPoseAndImu() {
+
+        ensureInitialized();
+
+        stopMotors();
+
+        odo.resetPosAndIMU();
+
+        fieldHeadingOffset = 0.0;
+        pinpointStatus = null;
+    }
+
+    // =====================================================
+    // PARADA DOS MOTORES
+    // =====================================================
+
+    public void stopMotors() {
+
+        if (LFMotor != null) {
+            LFMotor.setPower(0.0);
+        }
+
+        if (RFMotor != null) {
+            RFMotor.setPower(0.0);
+        }
+
+        if (LBMotor != null) {
+            LBMotor.setPower(0.0);
+        }
+
+        if (RBMotor != null) {
+            RBMotor.setPower(0.0);
+        }
+    }
+
+    // =====================================================
+    // POTENCIAS MANUAIS COM PROTECAO
+    // =====================================================
+
+    public void setPowers(
+            double lf,
+            double rf,
+            double lb,
+            double rb
+    ) {
+
+        ensureInitialized();
+
+        applyMotorPowers(lf, rf, lb, rb);
+    }
+
+    // =====================================================
+    // ENCODERS E MODOS DOS MOTORES
+    // =====================================================
 
     public void setMotorModes(DcMotor.RunMode mode) {
+
+        ensureInitialized();
+
         LFMotor.setMode(mode);
         RFMotor.setMode(mode);
+
         LBMotor.setMode(mode);
         RBMotor.setMode(mode);
     }
 
-    public void stopMotors() {
-        LFMotor.setPower(0);
-        RFMotor.setPower(0);
-        LBMotor.setPower(0);
-        RBMotor.setPower(0);
-    }
+    public void setTargetPositions(
+            int lf,
+            int rf,
+            int lb,
+            int rb
+    ) {
 
-    public void setTargetPositions(int lf, int rf, int lb, int rb) {
+        ensureInitialized();
+
         LFMotor.setTargetPosition(lf);
         RFMotor.setTargetPosition(rf);
+
         LBMotor.setTargetPosition(lb);
         RBMotor.setTargetPosition(rb);
     }
 
-    public void setPowers(double lfmPower, double rfmPower, double lbmPower, double rbmPower){
-        LFMotor.setPower(lfmPower);
-        RFMotor.setPower(rfmPower);
-        LBMotor.setPower(lbmPower);
-        RBMotor.setPower(rbmPower);
+    public boolean LFMotorIsBusy() {
+        return LFMotor.isBusy();
     }
 
-    public String getCurrents(){
-        List<Double> currents = new ArrayList<>();
-        currents.add(LFMotor.getCurrent(CurrentUnit.AMPS));
-        currents.add(RFMotor.getCurrent(CurrentUnit.AMPS));
-        currents.add(LBMotor.getCurrent(CurrentUnit.AMPS));
-        currents.add(RBMotor.getCurrent(CurrentUnit.AMPS));
-        return currents.toString();
+    public boolean RFMotorIsBusy() {
+        return RFMotor.isBusy();
     }
 
-    public String getPowers(){
-        List<Double> powers = new ArrayList<>();
-        powers.add(LFMotor.getPower());
-        powers.add(RFMotor.getPower());
-        powers.add(LBMotor.getPower());
-        powers.add(RBMotor.getPower());
-        return powers.toString();
-    }
-    public String getPositions(){
-        List<Integer> positions = new ArrayList<>();
-        positions.add(LFMotor.getCurrentPosition());
-        positions.add(RFMotor.getCurrentPosition());
-        positions.add(LBMotor.getCurrentPosition());
-        positions.add(RBMotor.getCurrentPosition());
-        return positions.toString();
+    public boolean LBMotorIsBusy() {
+        return LBMotor.isBusy();
     }
 
-    public boolean LFMotorIsBusy(){ return LFMotor.isBusy(); }
-    public boolean RFMotorIsBusy(){ return RFMotor.isBusy(); }
-    public boolean LBMotorIsBusy(){ return LBMotor.isBusy(); }
-    public boolean RBMotorIsBusy(){ return RBMotor.isBusy(); }
+    public boolean RBMotorIsBusy() {
+        return RBMotor.isBusy();
+    }
+
+    // =====================================================
+    // DIAGNOSTICO
+    // =====================================================
+
+    public String getPowers() {
+
+        ensureInitialized();
+
+        return String.format(
+                Locale.US,
+                "LF %.2f | RF %.2f | LB %.2f | RB %.2f",
+
+                LFMotor.getPower(),
+                RFMotor.getPower(),
+
+                LBMotor.getPower(),
+                RBMotor.getPower()
+        );
+    }
+
+    public String getCurrents() {
+
+        ensureInitialized();
+
+        return String.format(
+                Locale.US,
+                "LF %.2f | RF %.2f | LB %.2f | RB %.2f A",
+
+                LFMotor.getCurrent(CurrentUnit.AMPS),
+                RFMotor.getCurrent(CurrentUnit.AMPS),
+
+                LBMotor.getCurrent(CurrentUnit.AMPS),
+                RBMotor.getCurrent(CurrentUnit.AMPS)
+        );
+    }
+
+    public String getPositions() {
+
+        ensureInitialized();
+
+        return String.format(
+                Locale.US,
+                "LF %d | RF %d | LB %d | RB %d",
+
+                LFMotor.getCurrentPosition(),
+                RFMotor.getCurrentPosition(),
+
+                LBMotor.getCurrentPosition(),
+                RBMotor.getCurrentPosition()
+        );
+    }
+
+    public Pose2D getPose() {
+
+        ensureInitialized();
+
+        return odo.getPosition();
+    }
+
+    public int getPinpointLoopTimeMicros() {
+
+        ensureInitialized();
+
+        return odo.getLoopTime();
+    }
+
+    // =====================================================
+    // COMPATIBILIDADE COM O METODO ANTIGO
+    // =====================================================
+
+    /*
+     * Recebe os eixos no formato antigo:
+     * Y positivo do Gamepad = tras.
+     *
+     * O novo TeleOp utiliza moveRobotCentric diretamente.
+     */
+
+    public void moveDriveTrain(
+            double gamepadX,
+            double gamepadY,
+            double gamepadTurn
+    ) {
+
+        moveRobotCentric(
+                gamepadX,
+                -gamepadY,
+                gamepadTurn
+        );
+    }
+
+    // =====================================================
+    // FUNCOES AUXILIARES
+    // =====================================================
+
+    private double clip(
+            double value,
+            double min,
+            double max
+    ) {
+
+        return Math.max(
+                min,
+                Math.min(max, value)
+        );
+    }
+
+    private double normalizeRadians(double angle) {
+
+        return Math.atan2(
+                Math.sin(angle),
+                Math.cos(angle)
+        );
+    }
+
+    private void ensureInitialized() {
+
+        if (!initialized) {
+
+            throw new IllegalStateException(
+                    "MecanumDrive nao foi inicializado. " +
+                            "Execute init(hardwareMap)."
+            );
+        }
+    }
 }
