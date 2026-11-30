@@ -1,0 +1,165 @@
+QUICKSTART 3.0.2 - BIOBUZZ: SHOOTER + PEDRO PATHING
+==================================================
+
+BASE UTILIZADA
+- Quickstart-3.0.2(1).zip (projeto original)
+- FtcRobotController-version3.zip (referencia do controlador Flywheel e dos coeficientes)
+- Dependencias do Quickstart preservadas: Pedro revhub 3.0.1 / tuning 1.0.1.
+
+1) SHOOTER
+---------
+Arquivo substituido:
+- TeamCode/src/main/java/org/firstinspires/ftc/teamcode/mechanisms/Shooter.java
+
+Arquivo substituido:
+- TeamCode/src/main/java/org/firstinspires/ftc/teamcode/teleOps/TeleOpMain.java
+
+Arquivos adicionados:
+- TeamCode/src/main/java/org/firstinspires/ftc/teamcode/teleOps/tuning/ShooterTunerBase.java
+- TeamCode/src/main/java/org/firstinspires/ftc/teamcode/teleOps/tuning/ShooterKSTuner.java
+- TeamCode/src/main/java/org/firstinspires/ftc/teamcode/teleOps/tuning/ShooterKVTuner.java
+- TeamCode/src/main/java/org/firstinspires/ftc/teamcode/teleOps/tuning/ShooterKPTuner.java
+
+O codigo ativo de Flywheel.java na version3 calcula:
+    power = kS + (kV * targetRPM) + (kP * (targetRPM - measuredRPM))
+
+Preset copiado da version3:
+- kS = 0.25
+- kV = 0.000190
+- kP = 0.000950
+- TICKS_PER_REV = 28
+- MAX_RPM = 2300
+
+Hardware Map preservado do Quickstart:
+- Shooter1 (FORWARD)
+- Shooter2 (REVERSE)
+
+TeleOp: Gamepad 2 / R2 define o RPM alvo proporcionalmente de 0 a 2300 RPM.
+A velocidade atual dos dois motores, RPM alvo, erro, potencia e corrente aparecem
+na telemetria. setPower() e setPowers() foram mantidos para compatibilidade.
+
+IMPORTANTE: a implementacao ativa da version3 e feedforward + P (kS/kV/kP),
+nao um PIDF completo: o codigo fonte de referencia nao possui kI nem kD.
+Os valores acima foram portados do projeto de referencia; ainda precisam ser
+confirmados no conjunto fisico do Quickstart. Os tres tuners permitem ajustar
+kS, kV e kP no robo. Os valores alterados nos tuners sao de execucao; copie os
+valores finais para os DEFAULT_* em Shooter.java para torna-los permanentes.
+
+Ordem sugerida para ajuste fisico do Shooter:
+1. kS: encontrar a potencia estatica minima para vencer atrito/partida.
+2. kV: ajustar a potencia base para a velocidade desejada (1500 ou 2300 RPM).
+3. kP: ajustar a resposta ao erro de RPM sem oscilacao excessiva.
+
+2) PEDRO PATHING
+----------------
+Arquivos substituidos:
+- TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedro/Constants.java
+- TeamCode/src/main/java/org/firstinspires/ftc/teamcode/pedro/Tuning.java
+
+Arquivo adicionado:
+- TeamCode/src/main/java/org/firstinspires/ftc/teamcode/autonomous/PedroBlueAutoBase.java
+
+Arquivos de autonomo alterados para usar PedroBlueAutoBase:
+- autonomous/HighBlue.java
+- autonomous/LowBlue.java
+- autonomous/AgressiveBlue.java
+
+Arquivo de teste implementado:
+- autonomous/AutoMovementTest.java
+
+Constants.create() agora cria um Follower com:
+- PinpointLocalizer (GoBilda Pinpoint)
+- Mecanum (quatro motores)
+- Foresight (algoritmo de acompanhamento de trajetoria)
+
+Mapeamento fisico retirado do MecanumDrive.java do Quickstart:
+- Front Left  = Hardware Map "LBMotor"
+- Front Right = Hardware Map "RFMotor"
+- Back Left   = Hardware Map "LFMotor"
+- Back Right  = Hardware Map "RBMotor"
+
+Direcoes iniciais tambem copiadas do MecanumDrive.java:
+- FL FORWARD, FR FORWARD, BL FORWARD, BR REVERSE.
+Essas direcoes devem ser confirmadas no Mecanum AutoTune.
+
+Pinpoint inicial:
+- Hardware Map name: "pinpoint"
+- Pod type inicial: goBILDA_4_BAR_POD
+- Offsets de partida: X=-84mm e Y=-168mm, convertidos para inches
+- Direcoes iniciais: FORWARD / FORWARD
+
+Os offsets e tipo acima sao apenas os valores iniciais existentes no Quickstart.
+O Pinpoint AutoTune deve confirmar o tipo de pod, direcoes e offsets reais.
+
+3) ESPECIFICACOES MECANICAS REGISTRADAS
+--------------------------------------
+- Massa: 12 a 16 kg
+- Comprimento retraido: 451 mm
+- Comprimento estendido: 563 mm
+- Largura: 409.6 mm
+- Distancia entre rodas: 231 mm
+- Distancia entre eixos: 90.5 mm
+- Diametro das rodas: 104 mm
+- Reducao drivetrain: 5:1
+- Reducao intake: 5:1
+- Reducao outtake: 1:1
+
+Esses dados estao registrados em Constants.java. A configuracao Mecanum do
+Pedro nao consome diretamente massa, largura, comprimento ou reducao. A etapa
+Foresight mede as velocidades, desaceleracoes, ganhos e coeficientes de frenagem
+reais. Os offsets de odometria nao podem ser calculados somente por essas medidas
+gerais: sao as posicoes dos pods em relacao ao centro do robo.
+
+4) COMO FAZER O AUTOTUNE
+------------------------
+A classe Tuning.java registra quatro procedimentos:
+- Mecanum Tuner
+- Pinpoint Tuner
+- Foresight Tuner
+- Tests
+
+No Mecanum Tuner, usar estes nomes iniciais:
+- Front Left: LBMotor
+- Front Right: RFMotor
+- Back Left: LFMotor
+- Back Right: RBMotor
+Confirmar cada motor/direcao fisicamente e copiar o MecanumConfig gerado.
+
+No Pinpoint Tuner:
+- Nome do dispositivo: pinpoint
+- Selecionar o tipo de pod realmente instalado (4-Bar ou Swingarm).
+- Completar identificacao de direcao e offsets conforme o procedimento.
+- Copiar o PinpointConfig gerado.
+
+No Foresight Tuner:
+- Fazer as identificacoes de velocidade e desaceleracao em area livre e segura.
+- Copiar o ForesightConfig gerado.
+
+Depois de colar e conferir cada configuracao real em Constants.java, alterar:
+- MECANUM_TUNED = true
+- PINPOINT_TUNED = true
+- FORESIGHT_TUNED = true
+
+As tres flags iniciam FALSE intencionalmente. HighBlue, LowBlue, AgressiveBlue e
+Pedro - Teste de Movimento 24in nao movimentam o robo enquanto qualquer uma
+estiver FALSE. Isso impede executar trajetorias com configuracoes provisórias.
+
+Executar primeiro Pedro - Teste de Movimento 24in em piso livre e com o robô
+orientado na pose inicial. So depois rodar as rotinas azuis completas.
+
+5) AUTONOMOS PRESERVADOS
+-----------------------
+HighBlue, LowBlue e AgressiveBlue mantem os mesmos passos, distancias em
+centimetros e angulos relativos que ja existiam. A diferenca e que os movimentos
+lineares e giros agora sao comandados pelo Follower do Pedro.
+
+BlueAutoBase.java e DriveToPoint.java foram preservados no projeto como fallback
+/ referencia da navegacao propria anterior. Nao foram apagados.
+
+6) VALIDACAO DE BUILD
+---------------------
+As dependencias Gradle originais foram preservadas. A compilacao nao foi
+confirmada neste ambiente: o Gradle Wrapper precisa baixar Gradle 9.1.0 e as
+dependencias Maven, mas a resolucao de rede do container falhou. Portanto este
+patch foi revisado estaticamente, mas ainda precisa ser compilado no Android
+Studio. Nao foi feito teste fisico nem calibracao real do robo neste ambiente.
